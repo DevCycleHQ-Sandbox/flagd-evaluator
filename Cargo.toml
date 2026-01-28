@@ -16,7 +16,14 @@ categories = ["wasm", "web-programming"]
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = []
+# Use JavaScript Date.now() for time instead of host import (for Cloudflare Workers, browsers, etc.)
+js-time = ["js-sys"]
+
 [dependencies]
+# Optional: JavaScript bindings for time (used with js-time feature)
+js-sys = { version = "0.3", optional = true }
 datalogic-rs = "4.0"
 serde = { version = "1.0", features = ["derive", "alloc"], default-features = false }
 serde_json = { version = "1.0", features = ["alloc"], default-features = false }

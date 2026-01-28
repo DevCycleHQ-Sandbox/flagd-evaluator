@@ -94,8 +94,8 @@ mod wasm_evaluator {
 }
 
 // Import optional host function for getting current time
-// If the host doesn't provide this, we'll fall back to a default value
-#[cfg(target_family = "wasm")]
+// Only used when NOT using js-time feature (i.e., for Chicory/Java host)
+#[cfg(all(target_family = "wasm", not(feature = "js-time")))]
 #[link(wasm_import_module = "host")]
 extern "C" {
     /// Gets the current Unix timestamp in seconds from the host environment.
@@ -148,16 +148,22 @@ pub mod validation;
 
 /// Gets the current Unix timestamp in seconds.
 ///
-/// This function attempts to call the host-provided `get_current_time_unix_seconds` function.
-/// If the host doesn't provide this function (linking error), or if calling it fails,
-/// it defaults to returning 0.
+/// This function uses different implementations based on the target and features:
+/// - With `js-time` feature: Uses JavaScript's `Date.now()` (for Cloudflare Workers, browsers)
+/// - Without `js-time` on WASM: Calls host-provided `get_current_time_unix_seconds` (for Chicory)
+/// - On native: Uses `std::time::SystemTime` (for tests, CLI)
 ///
 /// # Returns
 /// Unix timestamp in seconds, or 0 if unavailable
 pub fn get_current_time() -> u64 {
-    #[cfg(target_family = "wasm")]
+    #[cfg(all(target_family = "wasm", feature = "js-time"))]
     {
-        // In WASM, try to call the host function
+        // Use JavaScript Date.now() which returns milliseconds
+        (js_sys::Date::now() / 1000.0) as u64
+    }
+    #[cfg(all(target_family = "wasm", not(feature = "js-time")))]
+    {
+        // In WASM without js-time, try to call the host function
         // If it's not provided, this will cause a link error that we catch
         std::panic::catch_unwind(|| unsafe { host_get_current_time() }).unwrap_or(0)
     }
